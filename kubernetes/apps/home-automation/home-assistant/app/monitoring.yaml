@@ -2,10 +2,14 @@
 # Every entity's state as a metric (temperatures, energy, batteries, Zigbee link quality, ...).
 # Needs `prometheus:` in /config/configuration.yaml and a long-lived access token
 # (profile > Security) stored in Bitwarden as home-assistant-prometheus-token.
+# Until that token exists, this ExternalSecret errors and the scrape fails; nothing else does.
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
   name: home-assistant-prometheus
+  annotations:
+    # Optional: `task bootstrap:check` reports the token but doesn't fail on it
+    bootstrap-check/optional: "true"
 spec:
   secretStoreRef:
     kind: ClusterSecretStore

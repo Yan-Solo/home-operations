@@ -22,11 +22,19 @@ tasks:
           echo "$url isn't at your local HEAD: Flux deploys what is pushed"; failed=1
         fi
         have=$(bws secret list "$BWS_PROJECT_ID" --output json | jq -r '.[].key') || exit 1
-        need=$(find {{.KUBERNETES_DIR}} -name '*.yaml' -print0 \
-          | xargs -0 yq ea -N 'select(.kind == "ExternalSecret") | (.spec.data[].remoteRef.key, .spec.dataFrom[].extract.key)' 2>/dev/null \
-          | grep -v '^---' | sort -u)
+        # ExternalSecrets annotated `bootstrap-check/optional: "true"` feed something the cluster
+        # runs without (a metrics scrape, ...): their keys are reported, but don't fail the check
+        keys() {
+          find {{.KUBERNETES_DIR}} -name '*.yaml' -print0 \
+            | xargs -0 yq ea -N "select(.kind == \"ExternalSecret\" and (.metadata.annotations[\"bootstrap-check/optional\"] == \"true\") == $1) | (.spec.data[].remoteRef.key, .spec.dataFrom[].extract.key)" 2>/dev/null \
+            | grep -v '^---' | sort -u
+        }
+        need=$(keys false)
         for key in $need; do
           if ! grep -qx "$key" <<<"$have"; then echo "Missing in Bitwarden: $key"; failed=1; fi
+        done
+        for key in $(comm -23 <(keys true) <(echo "$need")); do
+          if ! grep -qx "$key" <<<"$have"; then echo "Optional, not in Bitwarden: $key"; fi
         done
         [ "$failed" = 0 ] && echo "Ready to bootstrap" || exit 1
 
