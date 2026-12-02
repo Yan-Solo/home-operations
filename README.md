@@ -76,11 +76,13 @@ Create these secrets in that project. The **name** must match exactly.
 | `omniroute-initial-password` | password for OmniRoute's own dashboard login |
 | `open-webui-secret-key` | `openssl rand -base64 32` |
 | `searxng-secret-key` | `openssl rand -hex 32` |
+| `n8n-sandbox-api-key` / `n8n-sandbox-runner-registration-token` / `n8n-sandbox-runner-api-key` | `openssl rand -hex 32` each |
 | `n8n-encryption-key` | `openssl rand -base64 32` (**also save it in your password vault**: without it the credentials n8n stored are unreadable) |
 | `ntfy-admin-password-hash` | bcrypt hash of the password you log in to ntfy with (user `admin`): `podman run --rm -it docker.io/binwiederhier/ntfy user hash` |
 | `ntfy-publisher-password-hash` | bcrypt hash of any random password (the `publisher` user only uses its token), same command |
 | `ntfy-publisher-token` | `podman run --rm docker.io/binwiederhier/ntfy token generate`; apps publish to ntfy with it |
 | `open-webui-omniroute-api-key` | after OmniRoute is up: a gateway key from its dashboard; use `placeholder` for now |
+| `n8n-omniroute-api-key` | same, a separate gateway key for the n8n Assistant |
 | `sonarr-api-key` / `radarr-api-key` | after Sonarr/Radarr are up: their API key (Settings → General), read by Recyclarr; use `placeholder` for now |
 | `frigate-tapo-username` / `frigate-tapo-password` | the Tapo C200's *Camera Account* (Tapo app → camera → Settings → Advanced settings → Camera Account) |
 | `gateway-oidc-client-id` / `gateway-oidc-client-secret` | after Pocket ID is up (see below); use `placeholder` for now |
@@ -129,7 +131,7 @@ The disks move from the old server into the EliteDesk 805 G6, so the old server 
 
 ```sh
 task talos:genconfig                 # renders the config; needs the CHANGEMEs filled
-talhelper genurl image --config-file talos/talconfig.yaml --env-file talos/talenv.yaml  # ISO URL with the amdgpu, amd-ucode and realtek-firmware extensions
+talhelper genurl image --config-file talos/talconfig.yaml --env-file talos/talenv.yaml  # ISO URL with the amdgpu, amd-ucode, realtek-firmware and kata-containers extensions
 ```
 Write the ISO to a USB stick and boot the server from it. The console shows its DHCP IP.
 

@@ -36,6 +36,8 @@ spec:
               # Shown in webhook nodes and sent to OAuth providers as the callback base
               N8N_EDITOR_BASE_URL: https://n8n.sunnyvale.be/
               WEBHOOK_URL: https://n8n.sunnyvale.be/
+              # Newer name of WEBHOOK_URL (2.30+); agent channels (Slack, Telegram) read this one
+              N8N_WEBHOOK_URL: https://n8n.sunnyvale.be/
               # Trust X-Forwarded-* from Envoy (client IPs, https)
               N8N_PROXY_HOPS: "1"
               N8N_METRICS: "true"
@@ -45,6 +47,15 @@ spec:
               # Keep 14 days of execution history in Postgres
               EXECUTIONS_DATA_PRUNE: "true"
               EXECUTIONS_DATA_MAX_AGE: "336"
+              # n8n Assistant (chat panel that builds workflows). The module is on by default.
+              # Model: an OmniRoute combo, a bare name because the URL is set (no provider/ prefix)
+              N8N_INSTANCE_AI_MODEL_URL: http://omniroute.ai.svc:20128/v1
+              N8N_INSTANCE_AI_MODEL: assistant
+              N8N_INSTANCE_AI_SEARXNG_URL: http://searxng.ai.svc:8080
+              # Runs the code it writes in kubernetes/apps/n8n-sandbox (Kata VM)
+              N8N_INSTANCE_AI_SANDBOX_ENABLED: "true"
+              N8N_INSTANCE_AI_SANDBOX_PROVIDER: n8n-sandbox
+              N8N_SANDBOX_SERVICE_URL: http://n8n-sandbox-api.n8n-sandbox.svc:8080
               DB_TYPE: postgresdb
               DB_POSTGRESDB_HOST:
                 valueFrom:

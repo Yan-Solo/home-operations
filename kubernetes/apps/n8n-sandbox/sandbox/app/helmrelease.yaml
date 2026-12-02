@@ -1,0 +1,77 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: n8n-sandbox
+spec:
+  chart:
+    spec:
+      chart: ./charts/n8n-sandbox-service
+      reconcileStrategy: Revision
+      sourceRef:
+        kind: GitRepository
+        name: n8n-sandbox-service
+  interval: 1h
+  values:
+    fullnameOverride: n8n-sandbox
+    auth:
+      existingSecret: n8n-sandbox-auth
+    tls:
+      mode: certManager
+      certManager:
+        issuerRef:
+          name: n8n-sandbox-ca
+          kind: Issuer
+    # Only n8n may call the API; the runner ports are limited to the API by the chart
+    networkPolicy:
+      enabled: true
+      api:
+        httpIngressFrom:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: apps
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: n8n
+    api:
+      persistence:
+        # SQLite with the sandbox records; losing it only orphans running sandboxes
+        storageClass: local-ssd
+      resources:
+        requests:
+          cpu: 10m
+          memory: 64Mi
+        limits:
+          memory: 256Mi
+    dataPlane:
+      mode: in-cluster
+    runner:
+      # Sysbox (the recommended isolation) cannot be installed on Talos. The runner is
+      # privileged instead, but inside a Kata VM: privileged then reaches the VM's own
+      # kernel, not the node, and the VM gets no host devices
+      # (privileged_without_host_devices in the Talos extension).
+      isolation: privileged
+      acknowledgePrivileged: true
+      privileged:
+        runtime:
+          runtimeClassName: kata
+      config:
+        # Sandboxes share the runner's memory limit: 3Gi / 512 MB each. Stopped ones count.
+        capacityTotal: "6"
+        defaultMemoryMb: "512"
+        # Inside Kata the Docker data volume is virtio-fs, which overlay2 cannot use as its
+        # upper layer, and the Kata guest kernel has no XFS quota for the chart's loopback
+        # pool (defaultDiskQuotaMb). vfs works on any filesystem: it copies instead of
+        # layering, so it costs disk (~1 GB per sandbox, ~7 GB for the image) but no RAM.
+        dockerStorageDriver: vfs
+      dockerDataRoot:
+        emptyDir:
+          sizeLimit: 40Gi
+      resources:
+        # Under Kata the limits become the VM size: 1 vCPU + 2 GiB base, plus these
+        requests:
+          cpu: 100m
+          memory: 512Mi
+        limits:
+          cpu: "2"
+          memory: 3Gi

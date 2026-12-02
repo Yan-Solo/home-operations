@@ -85,5 +85,11 @@
       matchPackageNames: ["docker.io/searxng/searxng"],
       versioning: "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-[0-9a-f]+$",
     },
+    {
+      description: "n8n sandbox service: the repo also tags its SDK (sdk/v*), only the service/v* tags carry the chart. Never automerge: it is a preview feature behind a privileged runner",
+      matchPackageNames: ["https://github.com/n8n-io/n8n-sandbox-service"],
+      extractVersion: "^service/v(?<version>\\d+\\.\\d+\\.\\d+)$",
+      automerge: false,
+    },
   ],
 }

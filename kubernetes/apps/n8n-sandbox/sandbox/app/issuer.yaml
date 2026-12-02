@@ -1,0 +1,33 @@
+---
+# Private CA for the mutual TLS between the sandbox API and its runner. Only these two
+# trust it; nothing outside the namespace uses these certificates.
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: n8n-sandbox-selfsigned
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: n8n-sandbox-ca
+spec:
+  isCA: true
+  commonName: n8n-sandbox-ca
+  secretName: n8n-sandbox-ca
+  duration: 87600h # 10 years
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    name: n8n-sandbox-selfsigned
+    kind: Issuer
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: n8n-sandbox-ca
+spec:
+  ca:
+    secretName: n8n-sandbox-ca

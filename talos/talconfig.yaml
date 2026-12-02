@@ -50,6 +50,7 @@ nodes:
             - siderolabs/amdgpu # firmware for the iGPU (Vega 7), used by Jellyfin VAAPI
             - siderolabs/amd-ucode
             - siderolabs/realtek-firmware # firmware for the onboard NIC (RTL8111FPH, r8169 driver)
+            - siderolabs/kata-containers # VM runtime for the n8n sandbox runner (RuntimeClass `kata`)
     patches:
       - "@./patches/node/volumes.yaml"
 

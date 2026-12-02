@@ -1,0 +1,15 @@
+---
+# The chart is only published in the Git repo, not to a Helm registry.
+# Its image tags follow the chart's appVersion, so this tag pins the images too.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: n8n-sandbox-service
+spec:
+  interval: 1h
+  url: https://github.com/n8n-io/n8n-sandbox-service
+  ref:
+    tag: service/v1.17.0
+  ignore: |
+    /*
+    !/charts/

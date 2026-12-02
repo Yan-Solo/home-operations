@@ -16,5 +16,6 @@ resources:
   - ./home-automation
   - ./apps
   - ./ai
+  - ./n8n-sandbox
   - ./barpath
   - ./gameplane-system
