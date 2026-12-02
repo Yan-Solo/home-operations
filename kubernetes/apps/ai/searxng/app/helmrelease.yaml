@@ -1,0 +1,84 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: searxng
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: searxng
+  interval: 1h
+  values:
+    defaultPodOptions:
+      enableServiceLinks: false
+      securityContext:
+        # The image starts as root only to chown its volumes; nothing here needs that
+        runAsNonRoot: true
+        runAsUser: 977
+        runAsGroup: 977
+    controllers:
+      searxng:
+        containers:
+          app:
+            image:
+              repository: docker.io/searxng/searxng
+              tag: 2026.12.1-21ec6283b
+            envFrom:
+              - secretRef:
+                  name: searxng-secret
+            probes:
+              liveness: &probe
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /healthz
+                    port: &port 8080
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 5
+              readiness: *probe
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities: {drop: ["ALL"]}
+            resources:
+              requests:
+                cpu: 10m
+                memory: 128Mi
+              limits:
+                memory: 512Mi
+    # In-cluster only (n8n's SearXNG tool, Open WebUI web search): no route, so it is never
+    # an open search proxy on the internet
+    service:
+      searxng:
+        controller: searxng
+        ports:
+          http:
+            port: *port
+    configMaps:
+      config:
+        data:
+          settings.yml: |
+            use_default_settings: true
+            general:
+              instance_name: sunnyvale
+            server:
+              # secret_key comes from SEARXNG_SECRET
+              # Only reachable inside the cluster, so no bot protection (it would need Valkey)
+              limiter: false
+              public_instance: false
+              image_proxy: false
+            search:
+              safe_search: 0
+              # json is what n8n and Open WebUI query
+              formats:
+                - html
+                - json
+    persistence:
+      config:
+        type: configMap
+        identifier: config
+        globalMounts:
+          - path: /etc/searxng/settings.yml
+            subPath: settings.yml
+            readOnly: true

@@ -80,5 +80,10 @@
       groupName: "immich",
       automerge: false,
     },
+    {
+      description: "SearXNG tags are a date plus a commit hash (2026.12.1-21ec6283b): compare on the date only, the hash would make every tag a pre-release",
+      matchPackageNames: ["docker.io/searxng/searxng"],
+      versioning: "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-[0-9a-f]+$",
+    },
   ],
 }

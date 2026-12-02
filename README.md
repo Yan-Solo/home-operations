@@ -75,6 +75,7 @@ Create these secrets in that project. The **name** must match exactly.
 | `omniroute-jwt-secret` | `openssl rand -base64 48` |
 | `omniroute-initial-password` | password for OmniRoute's own dashboard login |
 | `open-webui-secret-key` | `openssl rand -base64 32` |
+| `searxng-secret-key` | `openssl rand -hex 32` |
 | `n8n-encryption-key` | `openssl rand -base64 32` (**also save it in your password vault**: without it the credentials n8n stored are unreadable) |
 | `ntfy-admin-password-hash` | bcrypt hash of the password you log in to ntfy with (user `admin`): `podman run --rm -it docker.io/binwiederhier/ntfy user hash` |
 | `ntfy-publisher-password-hash` | bcrypt hash of any random password (the `publisher` user only uses its token), same command |
