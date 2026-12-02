@@ -83,6 +83,12 @@ prometheus:
     trustCRDsExist: true
 rollOutCiliumPods: true
 routingMode: native
+# Socket LB translates Service IPs at connect() in the node's kernel. Kata pods (RuntimeClass
+# `kata`, the n8n sandbox runner) run their own kernel, so they need the per-packet translation
+# that host-namespace-only socket LB keeps on for pods. Without it their Service traffic,
+# DNS included, leaves the node untranslated.
+socketLB:
+  hostNamespaceOnly: true
 securityContext:
   capabilities:
     ciliumAgent:
