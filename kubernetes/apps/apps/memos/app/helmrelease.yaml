@@ -23,6 +23,9 @@ spec:
               TZ: Europe/Brussels
               # Needed for SSO callbacks and share links
               MEMOS_INSTANCE_URL: https://memos.sunnyvale.be
+              # Webhooks to private addresses are refused unless listed here (exact hostname,
+              # IP or CIDR). n8n is called in-cluster, so its webhooks never leave the cluster.
+              MEMOS_WEBHOOK_PRIVATE_NETWORK_ALLOWLIST: n8n.apps.svc.cluster.local
             probes:
               liveness: &probe
                 enabled: true
