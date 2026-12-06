@@ -120,7 +120,7 @@ spec:
           app:
             image:
               repository: docker.io/rebelcore/jellyfin-exporter
-              tag: v1.6.0
+              tag: v1.6.1
             args:
               # On top of the defaults (media, playing, system, users). activity needs the
               # Playback Reporting plugin, so it stays off.
