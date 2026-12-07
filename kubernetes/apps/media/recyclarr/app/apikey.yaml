@@ -1,0 +1,25 @@
+---
+# Key for the Recyclarr server API. Only the CLI inside the pod uses it, so it is generated
+# in-cluster once instead of living in Bitwarden.
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: recyclarr-api-key
+spec:
+  length: 48
+  symbols: 0
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: recyclarr-api-key
+spec:
+  refreshInterval: "0" # generate once, never rotate
+  target:
+    name: recyclarr-api-key
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: recyclarr-api-key

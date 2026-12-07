@@ -5,12 +5,24 @@ metadata:
   name: recyclarr
   namespace: flux-system
 spec:
+  components:
+    - ../../../../components/volsync
   dependsOn:
     - name: sonarr
     - name: radarr
+    - name: openebs
+    - name: volsync
     - name: external-secrets-stores
   interval: 1h
   path: ./kubernetes/apps/media/recyclarr/app
+  postBuild:
+    substitute:
+      APP: recyclarr
+      VOLSYNC_PUID: "1000"
+      VOLSYNC_PGID: "1000"
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-settings
   prune: true
   sourceRef:
     kind: GitRepository
