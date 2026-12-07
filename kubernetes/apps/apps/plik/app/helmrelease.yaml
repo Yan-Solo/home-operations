@@ -22,7 +22,7 @@ spec:
           app:
             image:
               repository: docker.io/rootgg/plik
-              tag: 1.4.3
+              tag: 1.4.4
             env:
               # Store uploaded files and SQLite metadata on the persistent volume
               PLIKD_DATA_BACKEND: file
