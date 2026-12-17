@@ -79,7 +79,7 @@ spec:
             main:
               image:
                 repository: ghcr.io/immich-app/immich-server
-                tag: v3.4.2
+                tag: v3.4.3
                 pullPolicy: IfNotPresent
               env:
                 DB_HOSTNAME:
@@ -111,7 +111,7 @@ spec:
             main:
               image:
                 repository: ghcr.io/immich-app/immich-machine-learning
-                tag: v3.4.2
+                tag: v3.4.3
                 pullPolicy: IfNotPresent
               env:
                 TRANSFORMERS_CACHE: /cache
