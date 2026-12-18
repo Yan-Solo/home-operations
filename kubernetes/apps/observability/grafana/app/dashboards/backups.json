@@ -600,10 +600,10 @@
       "title": "Volumes",
       "id": 11,
       "datasource": {
-        "type": "prometheus",
-        "uid": "mimir"
+        "type": "datasource",
+        "uid": "-- Mixed --"
       },
-      "description": "Sorted by oldest backup first.",
+      "description": "Sorted by oldest backup first. Size and Stored come from the restic summary in the backup's logs (Loki, kept 30 days): Size is the data on the volume, Stored is what the last run added to the bucket after deduplication and compression.",
       "gridPos": {
         "h": 13,
         "w": 14,
@@ -670,9 +670,42 @@
           "instant": true,
           "range": false,
           "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "label_replace(max by (namespace, app) (last_over_time({pod=~\"volsync-src-.+\"} |= \"processed\" | regexp `processed \\d+ files, (?P<size>[\\d.]+ [KMGT]?i?B)` | label_format app=`{{ regexReplaceAll \"volsync-src-(.+)-[a-z0-9]{5}$\" .pod \"${1}\" }}` | unwrap bytes(size) | __error__=\"\" [7d])), \"field\", \"Size\", \"\", \"\")",
+          "refId": "F",
+          "queryType": "instant"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "label_replace(max by (namespace, app) (last_over_time({pod=~\"volsync-src-.+\"} |= \"Added to the repository\" | regexp `\\((?P<stored>[\\d.]+ [KMGT]?i?B)\\s+stored\\)` | label_format app=`{{ regexReplaceAll \"volsync-src-(.+)-[a-z0-9]{5}$\" .pod \"${1}\" }}` | unwrap bytes(stored) | __error__=\"\" [7d])), \"field\", \"Stored last run\", \"\", \"\")",
+          "refId": "G",
+          "queryType": "instant"
         }
       ],
       "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns",
+            "valueLabel": "field"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            }
+          }
+        },
         {
           "id": "merge",
           "options": {}
@@ -927,6 +960,38 @@
                 "value": "s"
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Size"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Stored last run"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
           }
         ]
       },
@@ -1020,6 +1085,77 @@
       }
     },
     {
+      "type": "timeseries",
+      "title": "Backup size per volume",
+      "id": 19,
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "description": "Data on each volume at its last backup, from the restic summary in the backup's logs. Loki keeps 30 days. Log scale: the volumes range from kilobytes to tens of gigabytes.",
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 19
+      },
+      "interval": "1h",
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "max by (namespace, app) (last_over_time({pod=~\"volsync-src-.+\"} |= \"processed\" | regexp `processed \\d+ files, (?P<size>[\\d.]+ [KMGT]?i?B)` | label_format app=`{{ regexReplaceAll \"volsync-src-(.+)-[a-z0-9]{5}$\" .pod \"${1}\" }}` | unwrap bytes(size) | __error__=\"\" [26h]))",
+          "legendFormat": "{{namespace}}/{{app}}",
+          "refId": "A",
+          "queryType": "range"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "lineInterpolation": "stepAfter",
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisBorderShow": false,
+            "scaleDistribution": {
+              "type": "log",
+              "log": 10
+            },
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "sortBy": "Last *",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
       "type": "row",
       "title": "Database backups (CNPG barman-cloud \u2192 S3)",
       "id": 14,
@@ -1028,7 +1164,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 19
+        "y": 28
       },
       "panels": []
     },
@@ -1045,7 +1181,7 @@
         "h": 7,
         "w": 24,
         "x": 0,
-        "y": 20
+        "y": 29
       },
       "targets": [
         {
@@ -1376,7 +1512,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 27
+        "y": 36
       },
       "targets": [
         {
@@ -1457,7 +1593,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 27
+        "y": 36
       },
       "targets": [
         {
@@ -1530,7 +1666,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 35
+        "y": 44
       },
       "panels": []
     },
@@ -1547,7 +1683,7 @@
         "h": 24,
         "w": 24,
         "x": 0,
-        "y": 36
+        "y": 45
       },
       "targets": [
         {
