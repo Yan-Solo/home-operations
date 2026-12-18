@@ -99,94 +99,6 @@ Then run `task talos:secrets:init BWS_PROJECT_ID=<id>`. It generates the Talos c
 
 ---
 
-## Migration (one shot, onto the EliteDesk)
-
-The disks move from the old server into the EliteDesk 805 G6, so the old server stops for good in step A5. All three disks are wiped and Talos formats the data disks as XFS. Only what you copy out in steps A2 and A3 survives: the Immich photos and, optionally, the Zigbee2MQTT and Home Assistant data. Media is downloaded again.
-
-### A. On the old server, before it goes off
-
-1. **Write down the disks**:
-   ```sh
-   lsblk -o NAME,SIZE,MODEL,SERIAL,FSTYPE,UUID,MOUNTPOINTS
-   ```
-   You need the serials of the **OS SSD**, the **storage SSD** and the **HDD**. Fill in every `CHANGEME` in `talos/talconfig.yaml` (OS SSD) and `talos/patches/node/volumes.yaml` (storage SSD, HDD).
-2. **Immich photos**: copy the originals to your workstation. They're in `library/` and `upload/` inside the pictures folder; skip `thumbs/` and `encoded-video/`, which Immich regenerates. Check that the copy is complete (`du -sh`, open a few files) before going on: after the wipe it's the only copy.
-   ```sh
-   rsync -av --exclude thumbs --exclude encoded-video --exclude backups <old-server>:<pictures-folder>/ ./backup/immich/
-   ```
-3. **Keep the Zigbee network**: copy the Zigbee2MQTT data folder (`configuration.yaml`, `coordinator_backup.json`, `database.db`) to your workstation. That way you don't have to re-pair every device. Do the same with the Home Assistant `/config` folder if you want to keep it:
-   ```sh
-   kubectl -n home-automation cp <zigbee2mqtt-pod>:/app/data ./backup/zigbee2mqtt
-   kubectl -n home-automation cp <home-assistant-pod>:/config ./backup/home-assistant
-   ```
-4. **Check which IP your Telenet modem forwards 80/443 to**: `kubectl get svc -A | grep LoadBalancer`, the Envoy one. This repo pins Envoy to `192.168.0.60`; either change the forward or `lbipam.cilium.io/ips` in `kubernetes/apps/network/envoy-gateway/config/envoyproxy.yaml`.
-5. Shut the old server down. Move the disks and the **Zigbee dongle** into the EliteDesk. Memory goes in balanced so it all runs dual channel: one 16 GB and one 8 GB in DIMM3/4 (channel A), the same in DIMM1/2 (channel B). The slowest stick sets the speed for all of them.
-6. In the EliteDesk BIOS (F10):
-   - **Update System BIOS** first, from USB or hp.com: this is awkward to do once Talos runs and the box is in the garage.
-   - *Advanced → Boot Options*: **After Power Loss: Power On** (the default is Power Off, so a power cut would otherwise mean a walk to the garage), USB Storage Boot on, Network (PXE) Boot off, Prompt on Memory Size Change off.
-   - *Secure Boot Configuration*: **Legacy Support Disable and Secure Boot Disable** (the standard Talos ISO isn't signed for Secure Boot).
-7. **Leave the data disks unconnected for the install.** Then the installer can only see the OS disk.
-
-### B. Install Talos (at your desk, once)
-
-```sh
-task talos:genconfig                 # renders the config; needs the CHANGEMEs filled
-talhelper genurl image --config-file talos/talconfig.yaml --env-file talos/talenv.yaml  # ISO URL with the amdgpu, amd-ucode, realtek-firmware and kata-containers extensions
-```
-Write the ISO to a USB stick and boot the server from it. The console shows its DHCP IP.
-
-```sh
-task talos:disks IP=<dhcp-ip>        # double-check the serials, and that there's one physical NIC (the static IP uses `physical: true`)
-task talos:install IP=<dhcp-ip>      # installs to the OS disk and reboots onto 192.168.0.50
-```
-Shut down, plug the data disks back in, and move the box to the garage. On this boot Talos formats them:
-
-```sh
-talosctl -n 192.168.0.50 get volumestatus   # u-ssd and u-hdd must be "ready"
-# Talos only creates a volume on free space. If u-ssd or u-hdd stays "waiting" because the
-# disk still has its old partitions, wipe it (check the device name with `talosctl get disks`):
-#   talosctl -n 192.168.0.50 wipe disk sdX
-task talos:bootstrap                 # starts etcd, writes ./kubeconfig
-task bootstrap:apps                  # Cilium, CoreDNS, Flux; Flux deploys the rest
-flux get ks -A --watch
-```
-
-### C. After Flux is green
-
-1. **Pocket ID**: open https://id.sunnyvale.be/setup, create your admin user and register a passkey. Do this first, as soon as the `pocket-id` Kustomization is ready: until an admin exists, anyone who reaches `/setup` can become it, and your modem already forwards 443 to the gateway. If you'll be away from the keyboard, turn the port forward off until this is done. Create a group `admins` and add yourself. Then create six OIDC clients:
-
-   | Client | Callback URL(s) | Bitwarden secrets |
-   |---|---|---|
-   | `flux` | `https://flux.sunnyvale.be/oauth2/callback` | `flux-oidc-client-*` |
-   | `grafana` | `https://grafana.sunnyvale.be/login/generic_oauth` | `grafana-oidc-client-*` |
-   | `gameplane` | `https://gameplane.sunnyvale.be/auth/oidc/helm/callback` | `gameplane-oidc-client-*` |
-   | `immich` | `https://immich.sunnyvale.be/auth/login`, `https://immich.sunnyvale.be/user-settings`, `app.immich:///oauth-callback` | `immich-oidc-client-*` |
-   | `open-webui` | `https://chat.sunnyvale.be/oauth/oidc/callback` | `open-webui-oidc-client-*` |
-   | `gateway` | `https://{sonarr,radarr,prowlarr,bazarr,sabnzbd,qbit,shelfmark,zigbee2mqtt,frigate,hubble,home-assistant,omniroute,n8n}.sunnyvale.be/oauth2/callback` (one line each) | `gateway-oidc-client-*` |
-
-   Restrict each client to the `admins` group, paste the IDs and secrets into Bitwarden, and run `task reconcile`. External Secrets picks up the new values within an hour; `kubectl annotate es -A --all force-sync=$(date +%s) --overwrite` makes it immediate.
-
-2. **Immich photos**: open https://immich.sunnyvale.be, create your admin user, and create an API key under *Account settings → API keys*. Then upload the copy from step A2:
-   ```sh
-   npx @immich/cli login https://immich.sunnyvale.be/api <api-key>
-   npx @immich/cli upload --recursive ./backup/immich
-   ```
-   Immich rebuilds thumbnails, faces and places from the photos themselves. Albums and favourites start empty.
-
-3. **Zigbee2MQTT / Home Assistant data** (if you kept it):
-   ```sh
-   kubectl -n home-automation cp ./backup/zigbee2mqtt/. <zigbee2mqtt-pod>:/data
-   kubectl -n home-automation cp ./backup/home-assistant/. <home-assistant-pod>:/config
-   kubectl -n home-automation rollout restart deploy zigbee2mqtt home-assistant
-   ```
-   In the restored Zigbee2MQTT `configuration.yaml`, point `mqtt.server` at `mqtt://mosquitto.home-automation.svc.cluster.local` (the env vars in the HelmRelease already override it).
-
-4. **The *arr apps** start empty: point them at `/media`, `/sab-downloads` and `/qbittorrent-downloads`. Their auth is set to *External*, because Pocket ID guards them at the gateway.
-
-5. **Trigger a first backup** of everything: `task volsync:list`, then `task volsync:snapshot APP=<app> NS=<ns>`. The photo library (`immich-library`) runs nightly at 04:00; the first run uploads everything and takes a while.
-
----
-
 ## Day 2
 
 - **Updates**: Renovate opens PRs, CI renders them, and minor/patch versions automerge. Talos and Kubernetes are never automerged: merge the PR, then `task talos:upgrade-node` or `task talos:upgrade-k8s`.
@@ -195,11 +107,46 @@ flux get ks -A --watch
 - **Restore an app**: `task volsync:restore APP=home-assistant NS=home-automation`. Add `PREVIOUS=1` (skip the newest snapshot) or `AS_OF=<RFC 3339 time>` to go further back; `task --summary volsync:restore` explains both.
 - **Render locally like CI**: `task validate`.
 
+### Pocket ID clients
+
+Every login goes through an OIDC client in Pocket ID, restricted to the `admins` group. Pocket ID's own data is backed up like any app, so a rebuild brings these back; only on a truly fresh start do you create them again:
+
+| Client | Callback URL(s) | Bitwarden secrets |
+|---|---|---|
+| `flux` | `https://flux.sunnyvale.be/oauth2/callback` | `flux-oidc-client-*` |
+| `grafana` | `https://grafana.sunnyvale.be/login/generic_oauth` | `grafana-oidc-client-*` |
+| `gameplane` | `https://gameplane.sunnyvale.be/auth/oidc/helm/callback` | `gameplane-oidc-client-*` |
+| `immich` | `https://immich.sunnyvale.be/auth/login`, `https://immich.sunnyvale.be/user-settings`, `app.immich:///oauth-callback` | `immich-oidc-client-*` |
+| `open-webui` | `https://chat.sunnyvale.be/oauth/oidc/callback` | `open-webui-oidc-client-*` |
+| `gateway` | `https://{sonarr,radarr,prowlarr,bazarr,sabnzbd,qbit,shelfmark,zigbee2mqtt,frigate,hubble,home-assistant,omniroute,n8n}.sunnyvale.be/oauth2/callback` (one line each) | `gateway-oidc-client-*` |
+
+After changing a client's secret in Bitwarden, run `task reconcile`. External Secrets picks up new values within an hour; `kubectl annotate es -A --all force-sync=$(date +%s) --overwrite` makes it immediate.
+
 ### Rebuild from scratch (new disk, reinstall, ...)
 
 The HDD keeps media and photos. Everything on the SSDs comes back from git and the backup bucket. If the HDD itself was lost, the photos come back from their own backup: `task volsync:restore APP=immich-library NS=media PVC=pictures KS=immich` (media is downloaded again).
 
-1. Phase B of the migration above (`task talos:install`, `task talos:bootstrap`, `task bootstrap:apps`). Every app starts with an empty volume.
+1. **Install Talos.** If a disk was replaced, put its serial in `talos/talconfig.yaml` (OS SSD) or `talos/patches/node/volumes.yaml` (storage SSD, HDD). Unplug the data disks so the installer can only see the OS disk.
+   ```sh
+   task talos:genconfig
+   talhelper genurl image --config-file talos/talconfig.yaml --env-file talos/talenv.yaml  # ISO URL with the amdgpu, amd-ucode, realtek-firmware and kata-containers extensions
+   ```
+   Write the ISO to a USB stick and boot the server from it. The console shows its DHCP IP.
+   ```sh
+   task talos:disks IP=<dhcp-ip>        # double-check the serials, and that there's one physical NIC (the static IP uses `physical: true`)
+   task talos:install IP=<dhcp-ip>      # installs to the OS disk and reboots onto 192.168.0.50
+   ```
+   Shut down, plug the data disks back in, and boot:
+   ```sh
+   talosctl -n 192.168.0.50 get volumestatus   # u-ssd and u-hdd must be "ready"
+   # Talos only creates a volume on free space. If a *new* disk stays "waiting" because it still
+   # has old partitions, wipe it (check the device name with `talosctl get disks`):
+   #   talosctl -n 192.168.0.50 wipe disk sdX
+   task talos:bootstrap                 # starts etcd, writes ./kubeconfig
+   task bootstrap:apps                  # Cilium, CoreDNS, Flux; Flux deploys the rest
+   flux get ks -A --watch
+   ```
+   Every app starts with an empty volume, Pocket ID too: until step 2 restores it, anyone who reaches https://id.sunnyvale.be/setup can become admin. Turn off the modem's 80/443 forward (to `192.168.0.60`) until then.
 2. **App data**: as soon as Flux is green, note the time and restore everything from before the rebuild:
    ```sh
    task volsync:restore-all AS_OF=2026-11-01T12:00:00Z   # a moment before you wiped the old install
