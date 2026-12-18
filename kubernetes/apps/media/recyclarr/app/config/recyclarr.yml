@@ -26,6 +26,15 @@ sonarr:
         - trash_id: e0b2774083df4265f25c9e5bc6c80940 # [HDR Formats] DV Boost
         - trash_id: f60f4401ce880aad62e9d21c8bb6b91a # [Streaming Services] Dutch
         - trash_id: ddab3095a5d2f436f369263840af34f9 # [Streaming Services] UK
+    custom_formats:
+      # The guide blocks x265 without HDR (-10000), assuming it's a lossy re-encode. Some shows
+      # (mostly animation) only exist as x265 1080p SDR, and the TV direct plays HEVC, so this
+      # format scores 0 here: WEB tiers still win when another release exists.
+      - trash_ids:
+          - 9b64dff695c2115facf1b6ea59c9bd07 # x265 (no HDR/DV)
+        assign_scores_to:
+          - trash_id: dfa5eaae7894077ad6449169b6eb03e0 # WEB-2160p (Alternative)
+            score: 0
 
 radarr:
   radarr:
