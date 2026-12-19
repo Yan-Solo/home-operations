@@ -167,6 +167,21 @@ spec:
             backendRefs:
               - identifier: n8n
                 port: *port
+          # Instance MCP server (Claude connector). n8n guards it with its own OAuth: without a
+          # token it answers 401 and points to the discovery documents. The client calls
+          # register/token/revoke server-to-server, so those skip Pocket ID too.
+          # /mcp-oauth/authorize stays on the editor route: the consent step runs in my
+          # browser, which passes Pocket ID first.
+          - matches:
+              - path: {type: PathPrefix, value: /mcp-server/}
+              - path: {type: PathPrefix, value: /.well-known/oauth-protected-resource}
+              - path: {type: Exact, value: /.well-known/oauth-authorization-server}
+              - path: {type: Exact, value: /mcp-oauth/register}
+              - path: {type: Exact, value: /mcp-oauth/token}
+              - path: {type: Exact, value: /mcp-oauth/revoke}
+            backendRefs:
+              - identifier: n8n
+                port: *port
     persistence:
       # ~/.n8n: binary data of executions, installed community nodes, instance settings
       data:
