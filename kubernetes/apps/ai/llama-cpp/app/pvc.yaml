@@ -1,0 +1,16 @@
+---
+# GGUF model cache (LLAMA_CACHE). Not backed up: everything here is downloaded again from
+# Hugging Face when missing. Room for the current model plus the next one during a switch;
+# old files stay until removed by hand.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: llama-cpp-models
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 50Gi
+  storageClassName: local-ssd

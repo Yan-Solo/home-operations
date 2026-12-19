@@ -1,0 +1,129 @@
+---
+# Local LLM: llama.cpp's OpenAI-compatible server on the iGPU (Vulkan).
+# To switch models, change the -hf line (<user>/<repo>:<quant> on Hugging Face); the GGUF is
+# downloaded into /models on the next start, the old file stays there until removed by hand.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: llama-cpp
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: llama-cpp
+  interval: 1h
+  values:
+    defaultPodOptions:
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        # render/video groups for /dev/dri (handed out by generic-device-plugin)
+        supplementalGroups: [44, 105]
+    controllers:
+      llama-cpp:
+        # The model needs ~20Gi of RAM: never run two pods side by side
+        strategy: Recreate
+        containers:
+          app:
+            image:
+              repository: ghcr.io/ggml-org/llama.cpp
+              tag: server-vulkan-b13499
+            args:
+              - -hf
+              - unsloth/Qwen3-30B-A3B-Instruct-2507-GGUF:Q4_K_M
+              # Model name clients (OmniRoute) ask for
+              - --alias
+              - qwen3-30b-a3b
+              - --host
+              - 0.0.0.0
+              - --port
+              - "8080"
+              # Context window shared by all slots: 16k for one conversation at a time
+              - --ctx-size
+              - "16384"
+              - --parallel
+              - "1"
+              # All layers on the iGPU. If it runs out of GTT memory or is slower than the CPU,
+              # lower this (0 = CPU only)
+              - --n-gpu-layers
+              - "99"
+              - --flash-attn
+              - "on"
+              # Chat template from the GGUF, needed for tool calling
+              - --jinja
+              - --metrics
+            env:
+              TZ: Europe/Brussels
+              LLAMA_CACHE: /models
+            probes:
+              # The first start downloads ~19GB before /health answers 200: up to 3 hours
+              # (30s x 360), enough for a slow connection or a bigger model later
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: &port 8080
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 360
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: *port
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+              # Generous: a long generation keeps the server busy but /health still answers
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: *port
+                  periodSeconds: 30
+                  timeoutSeconds: 10
+                  failureThreshold: 5
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities: {drop: ["ALL"]}
+            resources:
+              requests:
+                cpu: 500m
+                memory: 20Gi
+                devic.es/dri: 1
+              limits:
+                # 18.6GB model + KV cache for 16k context + compute buffers
+                memory: 24Gi
+                devic.es/dri: 1
+    # In-cluster only, without a key: OmniRoute calls http://llama-cpp.ai.svc:8080/v1 and
+    # Open WebUI gets the model through OmniRoute. No route, so it is never on the internet.
+    service:
+      llama-cpp:
+        controller: llama-cpp
+        ports:
+          http:
+            port: *port
+    serviceMonitor:
+      llama-cpp:
+        service:
+          identifier: llama-cpp
+        endpoints:
+          - port: http
+            scheme: http
+            path: /metrics
+            interval: 1m
+            scrapeTimeout: 10s
+    persistence:
+      models:
+        existingClaim: llama-cpp-models
+        globalMounts:
+          - path: /models
