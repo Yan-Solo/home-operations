@@ -59,8 +59,8 @@ spec:
               - --jinja
               # Qwen3.5 thinks before answering by default: off, classification needs no reasoning
               # and it would cost minutes per mail on the iGPU
-              - --chat-template-kwargs
-              - '{"enable_thinking":false}'
+              - --reasoning
+              - "off"
               # No RAM prompt cache (default 8GiB): the only client is one n8n mail job sending
               # independent prompts one at a time, so nothing reuses it
               - --cache-ram
