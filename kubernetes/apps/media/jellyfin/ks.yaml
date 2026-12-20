@@ -19,6 +19,8 @@ spec:
     substitute:
       APP: jellyfin
       VOLSYNC_CAPACITY: 10Gi
+      # Mover OOM-killed on 2026-12-20 left a stale lock
+      VOLSYNC_UNLOCK: "2026-12-20"
     substituteFrom:
       - kind: ConfigMap
         name: cluster-settings

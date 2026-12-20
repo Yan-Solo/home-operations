@@ -18,6 +18,8 @@ spec:
     substitute:
       APP: home-assistant
       VOLSYNC_CAPACITY: 5Gi
+      # Mover OOM-killed on 2026-12-20 left a stale lock
+      VOLSYNC_UNLOCK: "2026-12-20"
     substituteFrom:
       - kind: ConfigMap
         name: cluster-settings

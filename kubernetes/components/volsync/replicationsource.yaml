@@ -10,6 +10,9 @@ spec:
   restic:
     # Local hostpath volumes can't be snapshotted, so the backup reads the live PVC.
     copyMethod: Direct
+    # Set VOLSYNC_UNLOCK to a new value (e.g. today's date) to run `restic unlock` before the
+    # next backup, after a mover was killed mid-run and left a stale lock. Runs once per value.
+    unlock: "${VOLSYNC_UNLOCK:=}"
     repository: ${APP}-volsync-secret
     pruneIntervalDays: 7
     retain:
