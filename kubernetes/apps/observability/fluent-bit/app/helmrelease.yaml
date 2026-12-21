@@ -21,6 +21,10 @@ spec:
     fullnameOverride: fluent-bit
     kind: Deployment
     replicaCount: 1
+    # On the host network the old pod holds ports 2020/6050/6051, so a rolling update's
+    # surge pod can never start on this single node; replace the pod instead.
+    updateStrategy:
+      type: Recreate
     hostNetwork: true
     dnsPolicy: ClusterFirstWithHostNet
     env:
