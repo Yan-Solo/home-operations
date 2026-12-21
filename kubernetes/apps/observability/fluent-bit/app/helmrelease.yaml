@@ -22,9 +22,14 @@ spec:
     kind: Deployment
     replicaCount: 1
     # On the host network the old pod holds ports 2020/6050/6051, so a rolling update's
-    # surge pod can never start on this single node; replace the pod instead.
+    # surge pod can never start on this single node: stop the old pod first. (Not
+    # `type: Recreate`: server-side apply keeps the defaulted rollingUpdate block, which
+    # the API rejects alongside Recreate.)
     updateStrategy:
-      type: Recreate
+      type: RollingUpdate
+      rollingUpdate:
+        maxSurge: 0
+        maxUnavailable: 1
     hostNetwork: true
     dnsPolicy: ClusterFirstWithHostNet
     env:
