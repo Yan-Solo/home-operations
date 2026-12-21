@@ -1,0 +1,62 @@
+#!/usr/bin/with-contenv bash
+# shellcheck shell=bash
+# Runs as root on every start, after the Selkies config and before the desktop and Headroom
+# start. Everything it writes lives in the persistent home (/config) and is owned by abc.
+# Each step only adds what is missing, so changes made in the app are kept.
+
+as_abc() { s6-setuidgid abc env HOME="${HOME}" "$@"; }
+
+# Apply a jq filter to a JSON file in place. A missing file starts as {}; a file jq cannot parse
+# is left alone.
+json_edit() {
+    local file="$1" filter="$2" tmp
+    mkdir -p "$(dirname "${file}")"
+    [ -s "${file}" ] || echo '{}' > "${file}"
+    tmp="$(mktemp)"
+    if jq "${filter}" "${file}" > "${tmp}"; then
+        cat "${tmp}" > "${file}"
+    else
+        echo "init-claude-config: could not update ${file}, left unchanged" >&2
+    fi
+    rm -f "${tmp}"
+    chown abc:abc "${file}"
+}
+
+# The desktop starts whatever ~/.config/openbox/autostart says, which the base image only seeds
+# on the first start. Copy it every time so image updates reach it.
+mkdir -p "${HOME}/.config/openbox"
+cp -f /defaults/autostart "${HOME}/.config/openbox/autostart"
+chown abc:abc "${HOME}/.config" "${HOME}/.config/openbox" "${HOME}/.config/openbox/autostart"
+
+mkdir -p "${HOME}/.claude" "${HOME}/.headroom/hf"
+chown abc:abc "${HOME}/.claude" "${HOME}/.headroom" "${HOME}/.headroom/hf"
+
+# RTK: `rtk init -g` writes ~/.claude/RTK.md and includes it from CLAUDE.md. The hook that
+# actually rewrites Bash commands goes into settings.json below.
+as_abc env RTK_NONINTERACTIVE=1 rtk init -g || echo "init-claude-config: rtk init failed" >&2
+
+# TokenSave: its installer adds its MCP server and hooks to Claude Code. Index a repo with
+# `tokensave init <path>` from the desktop terminal.
+as_abc tokensave install --agent claude --git-hook yes || echo "init-claude-config: tokensave install failed" >&2
+
+# Claude Code: send API traffic through the Headroom proxy (unless another endpoint is set) and
+# run Bash commands through RTK.
+json_edit "${HOME}/.claude/settings.json" '
+    .env = ((.env // {}) | if has("ANTHROPIC_BASE_URL") then . else .ANTHROPIC_BASE_URL = "http://127.0.0.1:8787" end)
+    | .hooks.PreToolUse = ((.hooks.PreToolUse // [])
+        | if any(.[]; any(.hooks[]?; .command == "rtk hook claude")) then .
+          else . + [{"matcher": "Bash", "hooks": [{"type": "command", "command": "rtk hook claude"}]}] end)'
+
+# Claude Code: the shared Headroom MCP server (svc-headroom-mcp)
+json_edit "${HOME}/.claude.json" '
+    .mcpServers.headroom //= {"type": "http", "url": "http://127.0.0.1:8788/mcp"}'
+
+# Claude Desktop forces its own API endpoint, so it gets Headroom and TokenSave as MCP tools only
+json_edit "${HOME}/.config/Claude/claude_desktop_config.json" '
+    .mcpServers.headroom //= {
+        "command": "/usr/local/bin/headroom",
+        "args": ["mcp", "serve", "--proxy-url", "http://127.0.0.1:8787"],
+        "env": {"HF_HOME": "'"${HOME}"'/.headroom/hf"}
+    }
+    | .mcpServers.tokensave //= {"command": "/usr/local/bin/tokensave", "args": ["serve"]}'
+chown abc:abc "${HOME}/.config/Claude"

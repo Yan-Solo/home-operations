@@ -1,0 +1,16 @@
+---
+# The desktop is one long-lived websocket stream. A route policy replaces the gateway defaults
+# instead of merging with them, so the request timeout is lifted again here.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: claude-desktop
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: claude-desktop
+  timeout:
+    http:
+      requestTimeout: 0s
+      streamIdleTimeout: 1h

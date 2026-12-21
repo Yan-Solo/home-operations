@@ -1,0 +1,7 @@
+#!/usr/bin/with-contenv bash
+# shellcheck shell=bash
+# One shared Headroom MCP server (Streamable HTTP) for every Claude Code session, instead of one
+# stdio process per session. Loopback only: the endpoint has no authentication.
+export HF_HOME="${HOME}/.headroom/hf"
+exec s6-setuidgid abc headroom mcp serve --transport http --host 127.0.0.1 --port 8788 \
+    --path /mcp --proxy-url http://127.0.0.1:8787

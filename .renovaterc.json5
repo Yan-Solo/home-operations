@@ -87,6 +87,11 @@
       schedule: ["on monday"],
     },
     {
+      description: "Claude Desktop is a private image built by .github/workflows/claude-desktop.yaml, which also bumps its tag. Renovate cannot read it",
+      matchPackageNames: ["ghcr.io/yan-solo/claude-desktop"],
+      enabled: false,
+    },
+    {
       description: "n8n sandbox service: the repo also tags its SDK (sdk/v*), only the service/v* tags carry the chart. Never automerge: it is a preview feature behind a privileged runner",
       matchPackageNames: ["https://github.com/n8n-io/n8n-sandbox-service"],
       extractVersion: "^service/v(?<version>\\d+\\.\\d+\\.\\d+)$",

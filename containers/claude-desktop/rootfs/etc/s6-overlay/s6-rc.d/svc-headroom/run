@@ -1,0 +1,8 @@
+#!/usr/bin/with-contenv bash
+# shellcheck shell=bash
+# Headroom proxy, loopback only. Claude Code sessions reach Anthropic through it
+# (ANTHROPIC_BASE_URL in ~/.claude/settings.json, set by init-claude-config). The compression
+# model is cached on the persistent volume so it is downloaded only once.
+export HF_HOME="${HOME}/.headroom/hf"
+s6-setuidgid abc mkdir -p "${HF_HOME}"
+exec s6-setuidgid abc headroom proxy --host 127.0.0.1 --port 8787 --code-aware

@@ -1,0 +1,36 @@
+---
+# Claude Desktop (with Claude Code, Headroom, RTK and TokenSave) streamed to the browser at
+# https://claude.sunnyvale.be, behind Pocket ID (client "gateway", so admins only). One desktop
+# with one Claude sign-in: everyone who gets past Pocket ID shares it. The private image is built from
+# containers/claude-desktop.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: claude-desktop
+  namespace: flux-system
+spec:
+  components:
+    - ../../../../components/volsync
+    - ../../../../components/oidc
+  dependsOn:
+    - name: openebs
+    - name: volsync
+    - name: external-secrets-stores
+    - name: envoy-gateway-config
+  interval: 1h
+  path: ./kubernetes/apps/ai/claude-desktop/app
+  postBuild:
+    substitute:
+      APP: claude-desktop
+      # Home folder: Claude sign-in and sessions, cloned projects, Headroom's model cache
+      VOLSYNC_CAPACITY: 20Gi
+      VOLSYNC_PUID: "1000"
+      VOLSYNC_PGID: "1000"
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-settings
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  targetNamespace: ai

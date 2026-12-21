@@ -1,0 +1,2 @@
+# The pod has no user namespaces for Chromium's sandbox
+export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --no-sandbox"

@@ -1,0 +1,40 @@
+#!/usr/bin/env sh
+# Started by the Selkies window manager as abc, on the desktop's session bus.
+
+# Sign-in opens a web page in the in-desktop Chromium, which hands the result back via claude://
+xdg-settings set default-web-browser chromium.desktop 2> /dev/null || true
+xdg-mime default com.anthropic.Claude.desktop x-scheme-handler/claude 2> /dev/null || true
+
+# Claude Desktop keeps its sign-in only in a Secret Service keyring. Start gnome-keyring and
+# create (first start) or unlock its keyring with a fixed password, so it never prompts. The
+# password protects nothing: the keyring sits on the same volume. Without an unlocked keyring the
+# app still starts, but forgets the sign-in on restart.
+PASSWORD_STORE=basic
+KEYRING_DATA="$HOME/.local/share/claude-desktop-keyring"
+if [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+    mkdir -p "$KEYRING_DATA" && chmod 700 "$KEYRING_DATA"
+    # Close inherited descriptors above stderr: the window manager treats the app as running while
+    # anything holds its lock descriptor, and the keyring daemon outlives the app.
+    # shellcheck disable=SC2016
+    printf '%s' claude-desktop | XDG_DATA_HOME="$KEYRING_DATA" bash -c '
+        for fd in /proc/$$/fd/*; do
+            n="${fd##*/}"
+            if [ "$n" -gt 2 ]; then eval "exec $n>&-"; fi
+        done
+        exec timeout 20 gnome-keyring-daemon --replace --unlock --daemonize --components=secrets' \
+        > /dev/null 2>&1
+    # The daemon returns before the keyring is registered and unlocked
+    tries=0
+    while [ "$tries" -lt 20 ]; do
+        if dbus-send --session --print-reply --dest=org.freedesktop.secrets \
+            /org/freedesktop/secrets/aliases/default org.freedesktop.DBus.Properties.Get \
+            string:org.freedesktop.Secret.Collection string:Locked 2> /dev/null | grep -q 'boolean false'; then
+            PASSWORD_STORE=gnome-libsecret
+            break
+        fi
+        tries=$((tries + 1))
+        sleep 0.5
+    done
+fi
+
+exec claude-desktop --no-sandbox --password-store="$PASSWORD_STORE"
