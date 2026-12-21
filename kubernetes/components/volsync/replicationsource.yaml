@@ -12,7 +12,9 @@ spec:
     copyMethod: Direct
     # Set VOLSYNC_UNLOCK to a new value (e.g. today's date) to run `restic unlock` before the
     # next backup, after a mover was killed mid-run and left a stale lock. Runs once per value.
-    unlock: "${VOLSYNC_UNLOCK:=}"
+    # The default must be non-empty: Flux re-serializes the YAML before substituting, which drops
+    # the quotes, so an empty value becomes `unlock: null` and the API server rejects it.
+    unlock: "${VOLSYNC_UNLOCK:=none}"
     repository: ${APP}-volsync-secret
     pruneIntervalDays: 7
     retain:
