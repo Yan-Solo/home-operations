@@ -30,7 +30,7 @@ spec:
           app:
             image:
               repository: ghcr.io/ggml-org/llama.cpp
-              tag: server-vulkan-b13499
+              tag: server-vulkan-b13537
             args:
               # Qwen3.5-4B (~3GB): sorted 25/25 real mails like the 30B-A3B before it, which took
               # ~27GB of RAM and starved the node (backups OOM-killed on 2026-12-20)
