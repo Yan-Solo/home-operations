@@ -29,6 +29,17 @@
   // per run (each merge puts the others behind main) and the PRs pile up. Version bumps touch one
   // line, so CI on a slightly older main is fine. PRs still get rebased when they conflict.
   rebaseWhen: "conflicted",
+  // Private images this repo builds (ghcr.io/yan-solo/claude-desktop): a classic PAT with only the
+  // read:packages scope, the same token as Bitwarden's home-operations-gh-token, stored as a
+  // secret in the Mend Renovate app (developer.mend.io)
+  hostRules: [
+    {
+      hostType: "docker",
+      matchHost: "ghcr.io",
+      username: "Yan-Solo",
+      password: "{{ secrets.HOME_OPERATIONS_GH_TOKEN }}",
+    },
+  ],
   packageRules: [
     {
       description: "Automerge minor, patch and digest updates of everything once CI is green (0.x is excluded: there a minor bump may break)",
@@ -85,11 +96,6 @@
       matchPackageNames: ["ghcr.io/ggml-org/llama.cpp"],
       versioning: "regex:^server-vulkan-b(?<major>\\d+)$",
       schedule: ["on monday"],
-    },
-    {
-      description: "Claude Desktop is a private image built by .github/workflows/claude-desktop.yaml, which also bumps its tag. Renovate cannot read it",
-      matchPackageNames: ["ghcr.io/yan-solo/claude-desktop"],
-      enabled: false,
     },
     {
       description: "n8n sandbox service: the repo also tags its SDK (sdk/v*), only the service/v* tags carry the chart. Never automerge: it is a preview feature behind a privileged runner",

@@ -1,8 +1,8 @@
 ---
 # Builds containers/claude-desktop to ghcr.io/<owner>/claude-desktop, tagged with the build date.
 # Weekly as well, so the image picks up new Claude Desktop and Claude Code releases from
-# Anthropic's apt repos. The image is private, so Renovate cannot see its tags: this workflow
-# writes the new tag into kubernetes/apps/ai/claude-desktop itself, and Flux rolls it out.
+# Anthropic's apt repos. Renovate then bumps the tag in kubernetes/apps/ai/claude-desktop (it reads
+# the private image with the hostRules in .renovaterc.json5).
 name: Claude Desktop image
 
 on:
@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
   packages: write
 
 concurrency:
@@ -43,8 +43,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - id: build
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: containers/claude-desktop
           platforms: linux/amd64
@@ -59,16 +58,3 @@ jobs:
             org.opencontainers.image.title=claude-desktop
             org.opencontainers.image.version=${{ steps.meta.outputs.tag }}
 
-      - name: Deploy the new tag
-        env:
-          # Tag plus digest, so a second build on the same day still rolls out
-          TAG: ${{ steps.meta.outputs.tag }}@${{ steps.build.outputs.digest }}
-          HELMRELEASE: kubernetes/apps/ai/claude-desktop/app/helmrelease.yaml
-        run: |
-          sed -i -E "/repository: ghcr.io\/.*\/claude-desktop$/{n;s/tag: .*/tag: ${TAG}/}" "$HELMRELEASE"
-          git diff --quiet && exit 0
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -am "fix(container): update image claude-desktop to ${TAG%@*}"
-          git pull --rebase origin main
-          git push origin HEAD:main
