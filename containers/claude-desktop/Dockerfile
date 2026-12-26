@@ -2,7 +2,7 @@
 # to the browser on port 3000. The same idea as alexbelgium's "Claude Desktop" Home Assistant
 # add-on, without the Supervisor parts. Built by .github/workflows/claude-desktop.yaml, deployed
 # by kubernetes/apps/ai/claude-desktop.
-FROM ghcr.io/linuxserver/baseimage-selkies:debiantrixie@sha256:6a79ef677c8d6e16fd6513bff6eb7d6069075171c4cf5bac22b76b7b907746b3
+FROM ghcr.io/linuxserver/baseimage-selkies:debiantrixie@sha256:8a46d5b8a7df3424f93f7a9296722d7ba02eb1e79e01a8b3a54fb05c829d2180
 
 # renovate: datasource=github-releases depName=rtk-ai/rtk
 ARG RTK_VERSION=v1.4.0
