@@ -32,8 +32,10 @@ spec:
                 enabled: true
                 custom: true
                 spec:
+                  # Not /api/v1/status: it waits on GitHub's API for the update check, so a slow
+                  # GitHub (504s) made the 1s probe time out and the liveness probe restart Seerr.
                   httpGet:
-                    path: /api/v1/status
+                    path: /api/v1/status/appdata
                     port: *port
               readiness: *probe
             resources:
