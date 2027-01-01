@@ -9,7 +9,7 @@ ARG RTK_VERSION=v1.4.0
 # renovate: datasource=github-releases depName=aovestdipaperino/tokensave
 ARG TOKENSAVE_VERSION=v7.19.1
 # renovate: datasource=pypi depName=headroom-ai
-ARG HEADROOM_VERSION=0.46.0
+ARG HEADROOM_VERSION=0.47.0
 
 ENV TITLE="Claude" \
     START_DOCKER="false" \
