@@ -22,7 +22,7 @@ spec:
           app:
             image:
               repository: docker.io/searxng/searxng
-              tag: 2026.12.29-7ec38c4a1
+              tag: 2027.1.1-d2cb973ba
             envFrom:
               - secretRef:
                   name: searxng-secret
