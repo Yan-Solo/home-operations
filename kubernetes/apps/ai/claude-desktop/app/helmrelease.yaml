@@ -23,7 +23,7 @@ spec:
             # LinuxServer image: starts as root, then runs everything as abc (PUID/PGID)
             image:
               repository: ghcr.io/yan-solo/claude-desktop
-              tag: 2026.12.28@sha256:18a8bfc20de220561ec20790b5d2cf0d15b4b1341b862b2cc1db952df3657a72
+              tag: 2027.1.2@sha256:4be6bde32d1325abfff0aabbd020d25796e7a388af966c939e149f064d3c968c
             env:
               TZ: Europe/Brussels
               PUID: "1000"
